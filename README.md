@@ -2,7 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/jsonlogic-fast.svg)](https://crates.io/crates/jsonlogic-fast)
 [![docs.rs](https://docs.rs/jsonlogic-fast/badge.svg)](https://docs.rs/jsonlogic-fast)
-[![CI](https://github.com/JPatronC92/jsonlogic-fast/actions/workflows/ci.yml/badge.svg)](https://github.com/JPatronC92/jsonlogic-fast/actions/workflows/ci.yml)
+[![CI](https://github.com/Julio-Patron/jsonlogic-fast/actions/workflows/ci.yml/badge.svg)](https://github.com/Julio-Patron/jsonlogic-fast/actions/workflows/ci.yml)
 
 **Deterministic JSON-Logic evaluation designed for repeated evaluation across Rust, Python, and WASM.**
 

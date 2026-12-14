@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+- Updated transitive `rustix` dependency (via `tempfile`) to address RUSTSEC-2026-0486. `rustix` is dev-only tooling and not present in the production dependency graph.
+
+### Changed
+- Regenerated `python/uv.lock` to align with workspace version `0.2.0`.
+- Aligned `repository`/`homepage` metadata in root `Cargo.toml` with the canonical repository URL.
+
 ## [0.2.0] - 2026-09-29
 
 This release contains breaking changes to the Rust API compared to `0.1.7`.
