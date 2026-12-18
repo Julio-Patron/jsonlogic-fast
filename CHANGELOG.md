@@ -2,7 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-15
+
+### Security
+- Updated transitive `rustix` dependency (via `tempfile`) to address RUSTSEC-2026-0486. `rustix` is dev-only tooling and not present in the production dependency graph.
+
+### Changed
+- Bumped version to `0.2.1` across `Cargo.toml`, `python/Cargo.toml`, `wasm/Cargo.toml`, and `python/pyproject.toml`.
+- Aligned `repository`/`homepage` metadata in root `Cargo.toml` with the canonical repository URL.
 
 ## [0.2.0] - 2026-09-29
 
