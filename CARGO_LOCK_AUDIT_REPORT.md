@@ -208,3 +208,35 @@ El usuario solicitó explícitamente no regenerar el lockfile. Además, una rege
 - `git show main:Cargo.lock` → 152 paquetes, incluye rustix 1.1.4, log, anyhow, prettyplease, wasmparser
 - `Cargo.lock` rama → 131 paquetes, incluye rustix 1.1.6, tokio 1.54.2
 - Ningún manifiesto declara `log`, `anyhow`, `tokio`, `prettyplease`, `wasmparser` directamente
+
+---
+
+## 9. Hallazgos Adicionales (posteriores al informe inicial)
+
+### 9.1 Inconsistencia en `python/uv.lock` (CORREGIDO)
+
+| Campo | Valor antes | Valor después |
+|-------|-------------|---------------|
+| Archivo | `python/uv.lock` | `python/uv.lock` |
+| Paquete | `jsonlogic-fast` | `jsonlogic-fast` |
+| Versión declarada | `0.2.0` | `0.2.1` |
+
+El archivo `python/uv.lock` todavía declaraba `jsonlogic-fast` en versión `0.2.0` mientras `python/pyproject.toml` ya declara `0.2.1`. Esta inconsistencia no es detectada por `cargo check --locked` (solo valida el `Cargo.lock` de Rust, no el lockfile de Python). Se ha corregido en la rama.
+
+### 9.2 Riesgo de `workflow_dispatch` en `publish-crates.yml`
+
+El workflow de publicación permite ejecución manual mediante `workflow_dispatch`, pero el paso `cargo publish` **no está condicionado** a que la ejecución provenga de un tag `v*.*.*`. Esto significa que ejecutar el workflow manualmente desde GitHub podría publicar directamente la versión declarada en `Cargo.toml` si todavía no existe en crates.io.
+
+**Riesgo:** Una ejecución manual accidental podría publicar `0.2.1` sin pasar por el proceso de tag y release.
+
+**Mitigación recomendada:** Antes de utilizar `workflow_dispatch` como mecanismo de prueba, separar la autenticación de la publicación o añadir una condición que impida publicar en ejecuciones manuales (por ejemplo, `if: startsWith(github.ref, 'refs/tags/v')`).
+
+### 9.3 Fallo de Trusted Publishing (precedente v0.2.0)
+
+El workflow `publish-crates.yml` falló en `v0.2.0` en el paso "Authenticate with crates.io (Trusted Publishing)". La causa raíz no se ha confirmado, pero los elementos estructurales del workflow están presentes:
+
+- `permissions: id-token: write` ✅
+- `environment: crates-io` ✅  
+- `rust-lang/crates-io-auth-action@v1` ✅
+
+La configuración de Trusted Publishing debe existir en **crates.io** (configuración del crate), no solo en GitHub. Se debe verificar en crates.io que el crate `jsonlogic-fast` tenga habilitado Trusted Publishing apuntando al repositorio `Julio-Patron/jsonlogic-fast`, workflow `publish-crates.yml` y environment `crates-io`.
