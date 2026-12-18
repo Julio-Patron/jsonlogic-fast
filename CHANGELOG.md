@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.2.1] - 2026-12-15
+## [0.2.1] - 2026-12-17
 
 ### Security
 - Updated transitive `rustix` dependency (via `tempfile`) to address RUSTSEC-2026-0486. `rustix` is dev-only tooling and not present in the production dependency graph.
