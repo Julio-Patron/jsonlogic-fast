@@ -1,3 +1,5 @@
+"""Compare single and batch calls within the local jsonlogic-fast binding."""
+
 import json
 import timeit
 import argparse
@@ -6,7 +8,7 @@ from typing import List
 try:
     import jsonlogic_fast
 except ImportError:
-    print("Error: jsonlogic-fast not installed. Run `uv pip install -e ./python`")
+    print("Error: jsonlogic-fast not installed. Run `make setup` from the repository root.")
     exit(1)
 
 # Generate dummy data
@@ -18,7 +20,7 @@ def generate_contexts(n: int) -> List[str]:
     return contexts
 
 def run_benchmarks():
-    parser = argparse.ArgumentParser(description="Benchmark jsonlogic-fast against json-logic-qubit")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sizes", type=int, nargs="+", default=[1000, 10000, 100000], help="Batch sizes to test")
     args = parser.parse_args()
 

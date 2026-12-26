@@ -1,9 +1,8 @@
 .PHONY: setup test test-python test-wasm bench bench-quick bench-python ci fmt clippy build-py
 
 setup:
-	cargo check
-	python3 -m pip install uv
-	uv pip install -e ./python
+	cargo check --locked
+	uv run --locked maturin develop --release --manifest-path python/Cargo.toml
 
 test:
 	cargo test --workspace
@@ -21,7 +20,7 @@ bench-quick:
 	cargo bench --manifest-path core/Cargo.toml --bench bench -- --sample-size 10
 
 bench-python:
-	uv run --with maturin bash -c "python3 benchmarks/python_bench.py"
+	uv run --locked python benchmarks/python_bench.py
 
 fmt:
 	cargo fmt --all

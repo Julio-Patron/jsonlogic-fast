@@ -14,7 +14,7 @@ def get_crates_io_version():
     url = "https://crates.io/api/v1/crates/jsonlogic-fast"
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "jsonlogic-fast-ci-check (contact@example.com)"}
+        headers={"User-Agent": "jsonlogic-fast-ci-check (https://github.com/Julio-Patron/jsonlogic-fast)"}
     )
     try:
         with urllib.request.urlopen(req) as response:
