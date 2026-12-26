@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.2] - 2026-12-26
+
+### Fixed
+- PyPI publishing now requires a source distribution and five wheels for the same version across Linux (x86_64 and aarch64), macOS (x86_64 and arm64) and Windows (x86_64).
+
+### Added
+- Python module now exposes `__version__`, matching the crate version reported by `get_core_info()`.
+- Added a [local benchmark](benchmarks/benchmark_local.py) comparing pure Python with `evaluate` and `CompiledRule.evaluate`.
+
+### Changed
+- Bumped version to `0.2.2` across `Cargo.toml`, `python/Cargo.toml`, `wasm/Cargo.toml`, `python/pyproject.toml`, `Cargo.lock`, `python/uv.lock`, and `README.md`.
+- Removed redundant `package.homepage` manifest metadata (inherited `repository` is used instead), eliminating the `redundant_homepage` Cargo warning.
+
 ## [0.2.1] - 2026-12-17
 
 ### Security

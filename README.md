@@ -1,104 +1,159 @@
 # jsonlogic-fast
 
 [![crates.io](https://img.shields.io/crates/v/jsonlogic-fast.svg)](https://crates.io/crates/jsonlogic-fast)
+[![PyPI](https://img.shields.io/pypi/v/jsonlogic-fast.svg)](https://pypi.org/project/jsonlogic-fast/)
 [![docs.rs](https://docs.rs/jsonlogic-fast/badge.svg)](https://docs.rs/jsonlogic-fast)
-[![CI](https://github.com/Julio-Patron/jsonlogic-fast/actions/workflows/ci.yml/badge.svg)](https://github.com/Julio-Patron/jsonlogic-fast/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/LICENSE-MIT)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/LICENSE-APACHE)
 
-**Deterministic JSON-Logic evaluation designed for repeated evaluation across Rust, Python, and WASM.**
+**Fast, deterministic JSON Logic for Rust, Python and WebAssembly.** Write a rule once and run it in a Rust application, a Python process or a browser. All three use the same Rust evaluator.
 
-`jsonlogic-fast` is a production-oriented wrapper around the highly-compliant [`jsonlogic-rs`](https://crates.io/crates/jsonlogic) crate, offering bindings that are significantly faster than native Python or JS equivalents.
+In our Python benchmarks for **v0.2.2**, `CompiledRule.evaluate` averaged **1.352 µs** for a simple comparison and **3.986 µs** for a nested condition. That’s **2.64×** and **3.42×** the throughput of `json-logic 0.7.0a0` for the [same rules](#benchmarks).
 
-## When to use this
+[Install](#quick-installation) · [Rust](#rust) · [Python](#python) · [WebAssembly](#webassembly-and-javascript) · [Determinism](#determinism-and-compatibility)
 
-* **Fraud / Risk Scoring Engine:** You need to evaluate high-throughput evaluations against dynamic JSON rules.
-* **Feature Flagging:** You have complex targeting rules that need to be evaluated synchronously without network latency.
-* **Multi-Platform Consistency:** You need the exact same rule to evaluate identically on your Rust backend, your Python data pipeline, and your user's browser (WASM).
-* **AI Guardrails:** You want deterministic, programmatic checks on LLM JSON outputs before accepting them.
+## Benchmarks
 
-## Why not just use pure Python?
+We compared **jsonlogic-fast 0.2.2** through PyO3 with **json-logic 0.7.0a0** in pure Python. We ran both on an AMD Ryzen 7 7730U with Windows 11 x64 and CPython 3.14.8. We built the Rust extension in release mode with Rust 1.100.1 and maturin 1.16.0.
 
-Pure Python implementations (like `json-logic-qubit`) are fine for simple scripts, but they suffer from interpreter overhead, GC pauses, and poor parallelism. `jsonlogic-fast` drops down to native Rust, parsing and executing your rules with zero Python overhead. Using our `CompiledRule.evaluate_batch` API, you can parallelize evaluation across all CPU cores instantly, achieving **up to significant speedups (benchmark results depend on rule shape, batch size, hardware, and runtime)**.
+| Rule | Python API | Ops/sec | Mean µs/op | Speedup |
+| --- | --- | ---: | ---: | ---: |
+| Simple | json-logic 0.7.0a0 | 279,750 | 3.575 | 1.00× |
+| Simple | jsonlogic-fast · `evaluate` | 416,434 | 2.401 | 1.49× |
+| Simple | jsonlogic-fast · `CompiledRule.evaluate` | 739,760 | 1.352 | 2.64× |
+| Complex | json-logic 0.7.0a0 | 73,452 | 13.614 | 1.00× |
+| Complex | jsonlogic-fast · `evaluate` | 105,541 | 9.475 | 1.44× |
+| Complex | jsonlogic-fast · `CompiledRule.evaluate` | 250,874 | 3.986 | 3.42× |
 
-See [BENCHMARKS.md](BENCHMARKS.md) for detailed performance stats.
+The **simple rule** checks whether an order subtotal reaches 50. The **complex rule** looks up `customer.tier`, multiplies price by quantity and uses `and` and `if` to choose free or standard shipping.
 
-## Install
+### Why reuse a `CompiledRule`?
 
-### Rust
+Calling `evaluate` parses both the rule and the input every time. `CompiledRule` parses the rule once and keeps its JSON tree in memory as a `serde_json::Value`. Each subsequent call parses only the new input. For 10,000 orders, you pay the cost of parsing the rule once instead of 10,000 times.
 
-```toml
-[dependencies]
-jsonlogic-fast = "0.2.1"
+<details>
+<summary>Measurement method and reproduction steps</summary>
+
+Each row covers six rounds of 10,000 individual evaluations. The [benchmark script](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/benchmarks/benchmark_local.py) compares outputs during warm-up, rotates the execution order and times each round with `time.perf_counter_ns()`. Mean latency is total time divided by 60,000. Speedup is relative to `json-logic 0.7.0a0` for the same rule.
+
+The Python implementation receives dictionaries. The Rust binding receives JSON strings. Timing includes the Python loop and result collection. Input preparation, `CompiledRule` construction and batch parallelism are outside the measurement.
+
+From the repository root, activate a fresh virtual environment with Git and stable Rust installed. Use the pinned [Python 3-compatible revision of json-logic](https://github.com/nadirizr/json-logic-py/tree/5fda9125eab4178f8f81c7779291940e31e87bab).
+
+```bash
+python -m pip install ./python
+python -m pip install six==1.17.0 "json-logic @ git+https://github.com/nadirizr/json-logic-py.git@5fda9125eab4178f8f81c7779291940e31e87bab"
+python benchmarks/benchmark_local.py
 ```
 
-### Python
+Redirect the last command to `results.md` to save the Markdown table. Environment details go to standard error.
+
+</details>
+
+## Quick installation
+
+**[Rust](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/core/README.md)** · Run in your Cargo project with Rust 1.80 or newer.
+
+```bash
+cargo add jsonlogic-fast
+```
+
+**[Python](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/python/README.md)** · Install in a Python 3.9+ environment. The wheel has no additional Python runtime dependencies.
 
 ```bash
 pip install jsonlogic-fast
 ```
 
-### WASM
+**[WebAssembly](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/wasm/README.md)** · From the repository root, use Rust and `wasm-pack` to build the browser package.
 
 ```bash
-npm install jsonlogic-fast-wasm
+rustup target add wasm32-unknown-unknown
+cd wasm
+wasm-pack build --target web
 ```
 
-## Quick Start
+The generated package is in `wasm/pkg`. To use it in your own Vite project, run `npm install /absolute/path/to/jsonlogic-fast/wasm/pkg` from that project. The [included browser demo](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/examples/browser_wasm_demo/package.json) already links the package locally. From the repository root, run `cd examples/browser_wasm_demo`, then `npm ci` and `npm run dev`.
 
-### Python: The "Compiled" API for Production
+## Code examples
 
-Parse once, evaluate many times natively.
+An order qualifies for free shipping when its subtotal is at least 50. Each example uses the same `CompiledRule` for one order and then a batch. The order with a subtotal of 50 qualifies. The one with 49 does not.
 
-```python
-import json
-from jsonlogic_fast import CompiledRule
-
-rule = CompiledRule('{"if": [{">": [{"var": "score"}, 700]}, "approve", "review"]}')
-
-# Single eval
-print(rule.evaluate('{"score": 742}')) # 'approve'
-
-# Parallel batch eval (utilizes all CPU cores automatically)
-contexts = ['{"score": 742}', '{"score": 600}']
-print(rule.evaluate_batch(contexts)) # ['approve', 'review']
+```json
+{ ">=": [{ "var": "subtotal" }, 50] }
 ```
 
 ### Rust
 
 ```rust
 use jsonlogic_fast::CompiledRule;
-use serde_json::json;
 
-let rule = CompiledRule::new(r#"{"if":[{">":[{"var":"score"},700]},"approve","review"]}"#).unwrap();
-let result = rule.evaluate_value(&json!({"score": 742})).unwrap();
-assert_eq!(result, json!("approve"));
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let rule = CompiledRule::new(r#"{">=":[{"var":"subtotal"},50]}"#)?;
+    let orders = [
+        r#"{"subtotal":50}"#.to_owned(),
+        r#"{"subtotal":49}"#.to_owned(),
+    ];
+
+    assert_eq!(rule.evaluate(&orders[0])?, true);
+    assert_eq!(rule.evaluate_batch(&orders)?, [true, false]);
+    Ok(())
+}
 ```
 
-### JavaScript (WASM)
+If you already have a `serde_json::Value`, use `rule.evaluate_value(&context)` to avoid parsing the input again.
+
+### Python
+
+```python
+import jsonlogic_fast
+
+rule = jsonlogic_fast.CompiledRule('{">=":[{"var":"subtotal"},50]}')
+orders = ['{"subtotal":50}', '{"subtotal":49}']
+
+assert rule.evaluate(orders[0]) is True
+assert rule.evaluate_batch(orders) == [True, False]
+```
+
+Python accepts a list of JSON strings for a batch and returns native Python values. Native Rust and Python batches can evaluate inputs in parallel with Rayon.
+
+### WebAssembly and JavaScript
 
 ```javascript
 import init, { CompiledRule } from "jsonlogic-fast-wasm";
 
 await init();
-
-const rule = new CompiledRule('{"if": [{">": [{"var": "score"}, 700]}, "approve", "review"]}');
-const result = rule.evaluate('{"score": 742}');
-console.log(result); // "approve"
+const rule = new CompiledRule('{">=":[{"var":"subtotal"},50]}');
+try {
+  const orders = [{ subtotal: 50 }, { subtotal: 49 }];
+  const first = JSON.parse(rule.evaluate(JSON.stringify(orders[0])));
+  const batch = JSON.parse(rule.evaluate_batch(JSON.stringify(orders)));
+  console.log(first); // true
+  console.log(batch); // [true, false]
+} finally {
+  rule.free();
+}
 ```
 
-## API Features
+WebAssembly processes batches sequentially. Pass the whole array as one JSON string and parse the result with `JSON.parse`. Call `rule.free()` when you finish using the rule.
 
-| Feature | Description |
-|---|---|
-| `CompiledRule` | Parses a rule string once into a native memory representation for fast repeated evaluations. |
-| `evaluate_batch` | Evaluates an array of contexts against a rule in parallel (Rayon on native). Maintains backward compatibility and is "lossy" (returns `null` in the array position if a context is invalid or fails). |
-| `evaluate_batch_strict` | Batch evaluation that prioritizes fail-fast semantics over parallelism. It returns a top-level Error immediately if any context is invalid or fails evaluation. Currently runs sequentially. |
-| `evaluate_batch_numeric_strict` | Strict batch evaluation that also fails if a result cannot be coerced to a number. |
-| `evaluate_numeric` | Evaluates and coerces the result safely to a Float (`f64`), useful for scoring. |
+## Determinism and compatibility
 
-## Compatibility & Limitations
+For a fixed engine version, the same supported rule and JSON input produce the same result. Batch evaluation preserves input order even when native workers finish out of order.
 
-We implement the broad JSON-Logic operator coverage. See [COMPATIBILITY.md](COMPATIBILITY.md) for an operator support matrix and edge-case behavior (e.g. floats and strict equality).
+For v0.2.2, we cross-checked **20,000 distinct scenarios** against the [JSON Logic operator definitions](https://jsonlogic.com/operations.html) and the [JavaScript reference implementation](https://github.com/jwadhams/json-logic-js). Rust, Python and WebAssembly agreed on every result in both individual and batch evaluations.
+
+The check covered 10,000 subtotal comparisons and 10,000 combinations of customer tier, price and quantity. It exercised `var`, `>=`, `==`, `*`, `and` and `if`. See [compatibility and known differences](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/COMPATIBILITY.md) for the wider operator set.
+
+### Handling invalid inputs
+
+| If you need to… | Use | When an item fails |
+| --- | --- | --- |
+| Keep one result per input | `evaluate_batch` | Substitutes `null` at that position |
+| Distinguish errors from valid `null` results | `evaluate_batch_detailed` | Returns a result and an error field per item |
+| Stop at the first error | `evaluate_batch_strict` | Stops sequentially and reports the error |
+
+These are free functions. In WebAssembly, append `_wasm` to their names. Invalid rule JSON fails the entire call. See the [Rust API reference](https://docs.rs/jsonlogic-fast) for numeric evaluation and error types.
 
 ## License
 
-MIT or Apache 2.0.
+Choose either the [MIT license](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/LICENSE-MIT) or the [Apache License 2.0](https://github.com/Julio-Patron/jsonlogic-fast/blob/main/LICENSE-APACHE).
