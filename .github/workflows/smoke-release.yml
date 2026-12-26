@@ -1,0 +1,101 @@
+name: Release smoke tests
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      compare-build:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  registries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 scripts/release.py check-tag
+      - run: python3 scripts/release.py crate
+      - uses: actions/download-artifact@v8
+        if: inputs.compare-build
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify PyPI inventory and downloaded SHA-256 digests
+        run: python3 scripts/release.py pypi ${{ inputs.compare-build && '--compare-build' || '' }}
+
+  python:
+    needs: registries
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-26-intel, macos-26, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install the exact wheel from PyPI in a fresh environment
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python -m venv smoke-env
+          py=smoke-env/bin/python
+          if [[ "$RUNNER_OS" == Windows ]]; then py=smoke-env/Scripts/python.exe; fi
+          for wait in 2 4 8 16 32 60; do
+            if "$py" -m pip --isolated install --index-url https://pypi.org/simple \
+              --no-cache-dir --only-binary=:all: --no-deps "jsonlogic-fast==$version"; then
+              "$py" -I tests/release/python_smoke.py "$version"
+              exit 0
+            fi
+            sleep "$wait"
+          done
+          exit 1
+
+  rust:
+    needs: registries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile a new consumer from crates.io
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd "$RUNNER_TEMP"
+          cargo new --bin --vcs none smoke-consumer
+          cd smoke-consumer
+          echo "jsonlogic-fast = \"=$version\"" >> Cargo.toml
+          cp "$GITHUB_WORKSPACE/tests/release/consumer.rs" src/main.rs
+          for wait in 2 4 8 16 32 60; do
+            if cargo fetch; then break; fi
+            sleep "$wait"
+          done
+          cargo run --locked -- "$version"
+
+  wasm:
+    needs: registries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build the tag and exercise the Node.js bindings
+        working-directory: wasm
+        run: |
+          npm exec --yes --package=wasm-pack@0.15.2 -- wasm-pack build --target nodejs --no-opt
+          node ../tests/release/wasm_smoke.cjs "${GITHUB_REF_NAME#v}"

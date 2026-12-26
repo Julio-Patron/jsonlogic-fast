@@ -417,7 +417,7 @@ dependencies = [
 
 [[package]]
 name = "jsonlogic-fast"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "criterion",
  "jsonlogic",
@@ -430,7 +430,7 @@ dependencies = [
 
 [[package]]
 name = "jsonlogic-fast-python"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "jsonlogic-fast",
  "pyo3",
@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "jsonlogic-fast-wasm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "jsonlogic-fast",
  "serde",

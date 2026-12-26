@@ -6,7 +6,7 @@ Only the latest version of `jsonlogic-fast` is supported with security updates.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in `jsonlogic-fast`, please report it by opening an issue on the GitHub repository or by contacting the maintainers directly if a private security channel is available.
+If you discover a security vulnerability in `jsonlogic-fast`, please report it privately through [GitHub Security Advisories](https://github.com/Julio-Patron/jsonlogic-fast/security/advisories/new). Please do not open a public issue for security-sensitive reports.
 
 We consider the following to be valid security issues:
 * **Denial of Service (DoS):** Maliciously crafted JSON rules or contexts that cause the engine to panic or enter an infinite loop.

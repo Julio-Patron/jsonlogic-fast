@@ -1,22 +1,57 @@
+# Rust (CI uses the tracked Cargo.lock with --locked)
 /target/
 **/target/
-*.pyc
+**/*.rs.bk
+
+# Python, PyO3 and packaging
 __pycache__/
+*.py[cod]
+*$py.class
 *.so
 *.dylib
 *.dll
 *.whl
+.wheel/
+*.wheel
 *.egg-info/
+.eggs/
 dist/
+build/
 .uv-cache/
 .venv/
+venv/
+env/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
-# OS / IDE
+# WebAssembly and Node.js
+node_modules/
+pkg/
+.wasm-pack/
+
+# Local configuration and editors
+.env
+.env.*
+.vscode/*
+!.vscode/settings.json
+.idea/
+.kilo/
+*.code-workspace
+*.swp
+*.swo
+
+# Operating systems
 .DS_Store
 Thumbs.db
-.idea/
-*.code-workspace
+desktop.ini
 
-# Build artifacts
-wasm/pkg/
+# Logs, scratch files and local audit notes
+*.log
+tmp/
+scratch/
+/CARGO_LOCK_AUDIT_REPORT.md
+/PRE_RELEASE_AUDIT_PLAN.md

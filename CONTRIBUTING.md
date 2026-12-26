@@ -15,25 +15,27 @@ Thank you for your interest in contributing to `jsonlogic-fast`!
 - Documentation should be updated if new features are added.
 - Please add tests for any new behavior.
 
-## Release Process
+## Release process
 
-`jsonlogic-fast` implements an automated, secure pipeline to manage releases to crates.io and PyPI:
+### Prepare the tag
 
-1. **Version Alignment & Guardrails:**
-   - When making changes in critical paths (`core/`, `python/`, or `wasm/`), you **must** bump the workspace version in `Cargo.toml`.
-   - You must also update the dependency versions inside `python/Cargo.toml` and `wasm/Cargo.toml`, as well as `version` in `python/pyproject.toml`.
-   - A CI guardrail check (`scripts/check_version.py`) automatically ensures that any PR touching these critical paths is blocked if the local version has not been bumped compared to the latest published version on crates.io.
+1. Update the workspace version, the core dependency in both binding manifests, `python/pyproject.toml` and the lockfiles. For PRs touching `core/`, `python/` or `wasm/`, CI compares the version with crates.io.
+2. Update `CHANGELOG.md` and write `releases/vX.Y.Z.md`. Use absolute links to the tagged sources so they work in GitHub Releases. Run `python -m unittest discover -s tests/release` with Python 3.11 or newer.
+3. Verify the Trusted Publisher settings for this repository. Use `publish-crates.yml` with the `crates.io` environment and `publish-pypi.yml` with `pypi`. Restrict both GitHub environments to release tags in the repository settings.
+4. Create an annotated `vX.Y.Z` tag on the reviewed commit. Check that the working tree is clean and that the tag resolves to the intended commit on `main`. To send both refs together, use `git push --atomic origin main refs/tags/vX.Y.Z` with the actual tag.
 
-2. **Triggering a Release:**
-   - Once your PR with the bumped version is merged into `main`, create and push a git tag matching the version format `v*.*.*` (e.g., `git tag v0.2.0 && git push origin v0.2.0`).
+### What runs
 
-3. **Automated Workflows:**
-   - The tag push triggers the `Publish to crates.io` workflow (`publish-crates.yml`), which runs in the `crates-io` GitHub environment.
-   - The workflow verifies that the pushed tag matches the package version in `Cargo.toml`.
-   - The core crate tests are run (`cargo test -p jsonlogic-fast`).
-   - If successful, the crate is published to crates.io using [Trusted Publishing](https://crates.io/docs/trusted-publishing) (OIDC via `rust-lang/crates-io-auth-action`), so no long-lived API token is stored in the repository. The trusted publisher is configured in the crate settings on crates.io for this repository, the `publish-crates.yml` workflow, and the `crates-io` environment.
-   - Finally, a GitHub Release is automatically created with auto-generated release notes based on commit history.
-   - The PyPI workflow (`publish-pypi.yml`) is **not** triggered by that release, because releases created with `GITHUB_TOKEN` do not start other workflows. Run it manually (`workflow_dispatch`) when publishing to PyPI.
+- Pushes to `main` and pull requests run CI. A release tag starts `publish-crates.yml`, which checks membership in `main`, manifest versions, notes and availability on both registries. It runs the reusable CI workflow on the tagged commit before publishing to crates.io via OIDC.
+- After publishing, the workflow dispatches `publish-pypi.yml` at the same tag. The Python workflow checks the crate checksum and source commit, builds five ABI3 wheels and one sdist, then verifies the filenames and version before requesting PyPI publication via OIDC.
+- `smoke-release.yml` verifies both registries, compares the PyPI downloads with the build artifacts, installs the wheels on five native runners, compiles a fresh Rust consumer and builds the tagged WASM package for Node.js. Only then does the Python workflow create the GitHub Release from the reviewed Markdown.
 
-4. **MSRV:**
-   - The minimum supported Rust version of the published crate is set by `rust-version` in the root `Cargo.toml` and checked by the `MSRV` CI job. Raise it there (and in that job) if a dependency upgrade requires a newer compiler.
+### Recovery
+
+Inspect the failed job and the registries first. Published packages remain public if a later step fails. Never move a published tag or overwrite an existing distribution.
+
+- If crates.io succeeded and PyPI has no files for this version, rerun the failed dispatch or use `gh workflow run publish-pypi.yml --ref vX.Y.Z`.
+- If both registries have the complete release, use **Re-run failed jobs** on the original PyPI run to retry verification and GitHub Release creation without uploading packages again. Investigate missing or mismatched files before proceeding.
+- To repeat read-only checks, use `gh workflow run smoke-release.yml --ref vX.Y.Z`. This compares downloads with registry digests. The original automated run also compares them with the build artifacts.
+
+The core MSRV is set by `rust-version` in the workspace and tested by CI. Update both together if dependencies require a newer compiler.

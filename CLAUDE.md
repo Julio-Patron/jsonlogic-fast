@@ -69,7 +69,7 @@ Any PR touching `core/`, `python/`, or `wasm/` must bump the version above what 
 3. the same dependency in `wasm/Cargo.toml`
 4. `version` in `python/pyproject.toml`
 
-Also add a `CHANGELOG.md` entry. Releasing: push a `vX.Y.Z` tag matching `Cargo.toml` → `publish-crates.yml` (runs in the `crates-io` environment) tests core, publishes to crates.io via Trusted Publishing (OIDC, no stored token), and creates a GitHub Release. That release is created with `GITHUB_TOKEN`, so it does **not** trigger `publish-pypi.yml`; PyPI publishing is a manual `workflow_dispatch`. The CI `package` job runs `cargo publish --dry-run -p jsonlogic-fast` on every PR.
+Add a `CHANGELOG.md` entry and `releases/vX.Y.Z.md`. The tag runs CI before publishing to crates.io. The PyPI workflow verifies the published crate, builds and publishes the distributions, runs the smoke tests and creates the GitHub Release. See `CONTRIBUTING.md` for release and recovery commands.
 
 ## Other notes
 

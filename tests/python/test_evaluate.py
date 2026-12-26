@@ -257,6 +257,10 @@ class TestDeterminism:
         individual = [jsonlogic_fast.evaluate(CONDITIONAL_RULE, c) for c in contexts]
         assert batch == individual
 
+def test_version_matches_core_info():
+    info = json.loads(jsonlogic_fast.get_core_info())
+    assert jsonlogic_fast.__version__ == info["version"]
+
 def test_compiled_rule():
     from jsonlogic_fast import CompiledRule
     rule = CompiledRule('{"==": [{"var": "a"}, 1]}')
